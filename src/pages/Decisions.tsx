@@ -92,9 +92,11 @@ function message(e: unknown) {
 export default function Decisions({
   mode,
   token,
+  site,
 }: {
   mode: string;
   token: string;
+  site: string;
 }) {
   const [plan, setPlan] = useState<Plan>(),
     [draft, setDraft] = useState(""),
@@ -106,7 +108,7 @@ export default function Decisions({
     let active = true;
     function load(initial = false) {
       void fetch(url + "/plan", {
-        headers: { Authorization: "Bearer " + token },
+        headers: { "X-Niriksh-Store": site, Authorization: "Bearer " + token },
       })
         .then(async (r) => {
           if (!r.ok) throw Error("Manager access required");
@@ -126,7 +128,7 @@ export default function Decisions({
       clearInterval(timer);
       active = false;
     };
-  }, [url, token]);
+  }, [url, token, site]);
   async function submit(sample = false, simulatedDay = false, batch?: unknown) {
     setBusy(true);
     setError("");
@@ -134,6 +136,7 @@ export default function Decisions({
       const res = await fetch(url + (sample ? "/sample" : "/plan"), {
         method: "POST",
         headers: {
+          "X-Niriksh-Store": site,
           Authorization: "Bearer " + token,
           "Content-Type": "application/json",
         },

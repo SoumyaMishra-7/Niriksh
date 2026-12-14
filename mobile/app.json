@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Niriksh Staff",
+    "slug": "niriksh-staff",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "android": { "package": "in.niriksh.staff" },
+    "ios": { "bundleIdentifier": "in.niriksh.staff" },
+    "plugins": ["expo-secure-store", "expo-notifications"]
+  }
+}

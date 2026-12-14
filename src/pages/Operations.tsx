@@ -1,7 +1,21 @@
+import Commerce from "./Commerce";
+import ShelfLab from "./ShelfLab";
 import { useEffect, useState } from "react";
 import "./operations.css";
 import Decisions from "./Decisions";
 type Reading = {
+  movement?: number;
+  drift?: boolean;
+  visits: number;
+  engaged: number;
+  p90_dwell: number;
+  transitions: Record<string, number>;
+  warmup: boolean;
+  wait_estimate: number | null;
+  extra_counters: number | null;
+  p90_wait_seconds: number;
+  longest_wait_seconds: number;
+  unconfirmed_exits: number;
   source: string;
   kind: string;
   camera: string;
@@ -52,6 +66,16 @@ function Metric({ r }: { r: Reading }) {
           <p>
             {r.visible_items} visible · {r.misplaced} misplaced
           </p>
+          {r.movement ? (
+            <p>
+              {r.movement < 0 ? "Removed" : "Added"} · {Math.abs(r.movement)}
+            </p>
+          ) : null}
+          {r.drift && (
+            <p role="alert">
+              Detection confidence dropped. Review the camera and model.
+            </p>
+          )}
           {r.uncertain
             ? "Review visibility"
             : r.eta != null
@@ -62,7 +86,21 @@ function Metric({ r }: { r: Reading }) {
       {r.kind === "queue" && (
         <>
           <strong>{r.current_length} waiting</strong>
-          <p>5 min forecast · {r.forecast} people</p>
+          <p>
+            {r.warmup
+              ? "Learning service rate…"
+              : "5 min forecast · " + r.forecast + " people"}
+          </p>
+          <p>
+            Longest active wait {r.longest_wait_seconds}s · P90 served{" "}
+            {r.p90_wait_seconds}s · {r.unconfirmed_exits} unconfirmed exits
+          </p>
+          <p>
+            {r.wait_estimate == null
+              ? "No observed service"
+              : r.wait_estimate + " min estimated wait"}{" "}
+            {r.extra_counters ? " · Add " + r.extra_counters + " counters" : ""}
+          </p>
           {r.arrival_rate} in / {r.service_rate} served per min ·{" "}
           {r.average_wait_seconds}s mean wait
         </>
@@ -78,6 +116,14 @@ function Metric({ r }: { r: Reading }) {
       {r.kind === "zone" && (
         <>
           <strong>{r.occupancy} in zone</strong>
+          <p>
+            {r.visits} visits · {r.engaged} over 15s · P90 dwell {r.p90_dwell}s
+          </p>
+          {Object.entries(r.transitions ?? {}).map(([z, n]) => (
+            <p key={z}>
+              To {z} · {n}
+            </p>
+          ))}
           <p>{r.average_dwell_seconds}s mean dwell · Camera heatmap</p>
           {r.grid.map((row, i) => (
             <div className="heat" key={i}>
@@ -96,6 +142,10 @@ function Metric({ r }: { r: Reading }) {
   );
 }
 export default function Operations() {
+  const [site, selectSite] = useState("store-hyd");
+  const [sites, setSites] = useState<
+    { id: string; open: number; last: number | null; through: string | null }[]
+  >([]);
   const [mode, setMode] = useState("practice"),
     [data, setData] = useState<Snapshot>(),
     [error, setError] = useState(""),
@@ -109,7 +159,7 @@ export default function Operations() {
     async function load() {
       try {
         const res = await fetch("/ops/" + mode, {
-          headers: { Authorization: "Bearer " + key },
+          headers: { "X-Niriksh-Store": site, Authorization: "Bearer " + key },
         });
         if (!res.ok) throw Error((await res.json()).detail);
         const value = await res.json();
@@ -130,7 +180,26 @@ export default function Operations() {
       active = false;
       clearInterval(timer);
     };
-  }, [mode, key, rev]);
+  }, [mode, key, rev, site]);
+  useEffect(() => {
+    if (!data?.role || data.role === "staff") return;
+    let active = true;
+    const load = () =>
+      fetch("/ops/network/overview", {
+        headers: { Authorization: "Bearer " + key },
+      })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((v) => {
+          if (active) setSites(v);
+        })
+        .catch(() => {});
+    void load();
+    const timer = setInterval(load, 15000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [key, data?.role]);
   async function send(path: string, action?: string) {
     setBusy(true);
     setWarning("");
@@ -138,6 +207,7 @@ export default function Operations() {
       const res = await fetch("/ops/" + mode + "/" + path, {
         method: "POST",
         headers: {
+          "X-Niriksh-Store": site,
           Authorization: "Bearer " + key,
           "Content-Type": "application/json",
         },
@@ -177,6 +247,31 @@ export default function Operations() {
             <button>Connect</button>
           </form>
         </header>
+        {manager && sites.length > 1 && (
+          <details open>
+            <summary>Store network · Live tasks</summary>
+            <section>
+              {sites.map((s) => (
+                <button
+                  key={s.id}
+                  disabled={busy}
+                  aria-pressed={s.id === site}
+                  onClick={() => {
+                    selectSite(s.id);
+                    setData(undefined);
+                    setName("");
+                    setWarning("");
+                  }}
+                >
+                  {s.id} · {s.open} open ·{" "}
+                  {s.last
+                    ? new Date(s.last * 1000).toLocaleTimeString()
+                    : "No readings"}
+                </button>
+              ))}
+            </section>
+          </details>
+        )}
         <nav>
           {["practice", "live"].map((m) => (
             <button
@@ -229,6 +324,12 @@ export default function Operations() {
         )}
         {data && (
           <>
+            {manager && (
+              <ShelfLab key={site + mode + key} token={key} site={site} />
+            )}
+            {manager && mode === "live" && (
+              <Commerce key={site + key} token={key} site={site} />
+            )}
             {!data.readings.length && (
               <article>
                 {mode === "practice"
@@ -242,7 +343,12 @@ export default function Operations() {
               ))}
             </div>
             {manager && (
-              <Decisions key={mode + ":" + key} mode={mode} token={key} />
+              <Decisions
+                site={site}
+                key={site + mode + ":" + key}
+                mode={mode}
+                token={key}
+              />
             )}
             <h2 aria-live="polite">Tasks · {open.length} active</h2>
             {manager && (

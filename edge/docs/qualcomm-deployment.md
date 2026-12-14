@@ -9,4 +9,4 @@ Validated PyTorch model → ONNX export → numerical comparison → representat
 
 Freeze preprocessing, input layout/size, normalization, output tensor shapes, and NMS behavior before conversion. Compare FP32 PyTorch and ONNX output tolerances on a licensed evaluation set. Only then collect representative calibration samples and evaluate quantized accuracy. Measure latency, thermal behavior, and throughput on the actual target; do not extrapolate desktop results.
 
-`QualcommQNNRuntime` intentionally raises `NotImplementedError` until a supported device and licensed SDK are configured.
+Use the strict QNN adapter and test instructions in [the integration guide](../../INTEGRATION.md). CPU fallback is disabled.

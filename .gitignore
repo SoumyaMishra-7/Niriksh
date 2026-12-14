@@ -16,3 +16,5 @@ edge/sample.avi
 .env
 edge/models/*.pt
 edge/runs/
+mobile/.expo/
+backend/site-data/

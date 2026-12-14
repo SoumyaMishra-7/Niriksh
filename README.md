@@ -1,3 +1,5 @@
+**[Integrated pilot guide](INTEGRATION.md)** · Shelf lab, people, checkout, mobile, POS, stores, offline sync and QNN.
+
 **Start here for working store operations** · [Offline setup, sample video and mobile workflow](STORE.md). The original dashboard below uses illustrative data.
 
 # Niriksh

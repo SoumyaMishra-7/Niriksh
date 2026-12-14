@@ -21,7 +21,7 @@ python -m pip install -r requirements.txt
 python -m niriksh_edge.main --config configs/shelf_demo.yaml --model models/yolo11n.pt
 ```
 
-Without `--model`, shelves use contour detection. Shopper and checkout roles require local weights. No weights are downloaded automatically. Review [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before enabling Ultralytics.
+Without `--model`, shelves use contour detection. Shopper and checkout roles default to the built-in OpenCV HOG full-body detector. Use a local YOLO person model for more challenging scenes. No weights are downloaded automatically. Review [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before enabling Ultralytics.
 
 Input modes:
 
@@ -47,7 +47,7 @@ The optional `--visualize` window is local-only. `debug.save_frames` defaults to
 - `shopper`: line crossing, zone dwell, and modest rolling heatmap grids.
 - `queue`: membership, waiting-time percentiles, and service-rate hooks.
 - `events`: non-blocking async delivery and SQLite metadata-only retry outbox.
-- `runtime`: replaceable PyTorch, ONNX, and explicit unavailable-QNN adapters.
+- `runtime`: replaceable PyTorch, ONNX, and strict QNN HTP adapters.
 
 Run `pytest -q`. Tests use synthetic coordinates/frames and require no camera. Dataset utilities in `tools/` extract frames, split data, validate YOLO labels, and calculate evaluation metrics. Training is never started automatically.
 

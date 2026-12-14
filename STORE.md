@@ -1,3 +1,5 @@
+See [INTEGRATION.md](INTEGRATION.md) for the current multi-store server, personal staff keys, mobile client and vision options.
+
 # Niriksh · Local operations
 
 Use the **Operations** screen for working data. The original marketing dashboard and app.main API remain a separate seeded showcase. This server serves the compiled React app and runs a single store in SQLite. No camera, model, cloud account or API key is needed for practice.
@@ -40,7 +42,7 @@ Add expected_class with the exact label inside the shelf configuration before pl
 
 ## Local delivery and access
 
-The default launcher listens on loopback with unrestricted local controls. For a private LAN pilot configure three distinct random secrets in the server environment (NIRIKSH_MANAGER_TOKEN, NIRIKSH_STAFF_TOKEN, NIRIKSH_EDGE_TOKEN). Set the edge key only on workers and supply the corresponding manager or staff key in the browser. Run `python -m uvicorn app.store:app --host 127.0.0.1` from backend/ behind a trusted HTTPS reverse proxy and open /operations on the phone. Set NIRIKSH_BACKEND_URL on separate workers. Do not expose the local server publicly. Staff share a role and assignments are labels, not individual identity checks. Foreground updates poll every two seconds. There is no background push service or remote cloud replica.
+The default launcher listens on loopback with unrestricted local controls. For a private LAN pilot configure three distinct random secrets in the server environment (NIRIKSH_MANAGER_TOKEN, NIRIKSH_STAFF_TOKEN, NIRIKSH_EDGE_TOKEN). Set the edge key only on workers and supply the corresponding manager or staff key in the browser. Run `python -m uvicorn app.store:app --host 127.0.0.1` from backend/ behind a trusted HTTPS reverse proxy and open /operations on the phone. Set NIRIKSH_BACKEND_URL on separate workers. Do not expose the local server publicly. Use NIRIKSH_STAFF_KEYS for individual checks. The legacy shared key grants shared task access. Foreground updates poll every two seconds. There is no background push service or remote cloud replica.
 
 Disconnect the API while capturing, restart it and inspect outbox-CAMERA.db in edge/. A running worker retries automatically. For stopped workers run `python -m tools.replay_buffer` from edge/. Invalid 422 observations go into the rejected table. Old readings cannot override newer state. Readings over 30 seconds late cannot open or verify jobs. The store retains roughly 30 observations per source plus task history. Keep the server running on one process.
 

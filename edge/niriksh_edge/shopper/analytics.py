@@ -1,5 +1,6 @@
 from collections import defaultdict
 from dataclasses import dataclass, field
+
 from niriksh_edge.models import Track
 from niriksh_edge.spatial.geometry import crossed_line, point_in_polygon
 
@@ -14,6 +15,9 @@ class FootfallCounter:
     exits: int = 0
 
     def update(self, tracks: list[Track]):
+        active = {t.track_id for t in tracks}
+        self.positions = {k: v for k, v in self.positions.items() if k in active}
+        self.counted = {pair for pair in self.counted if pair[0] in active}
         for t in tracks:
             p = t.foot_point
             previous = self.positions.get(t.track_id)
@@ -33,6 +37,9 @@ class ZoneAnalytics:
     hysteresis_seconds: float = 0.5
     active: dict[int, tuple[str, float]] = field(default_factory=dict)
     dwell: dict[str, list[float]] = field(default_factory=lambda: defaultdict(list))
+
+    visits: dict = field(default_factory=lambda: defaultdict(int))
+    flows: dict = field(default_factory=lambda: defaultdict(lambda: defaultdict(int)))
 
     def update(self, tracks: list[Track], timestamp: float):
         visible = set()
@@ -54,6 +61,9 @@ class ZoneAnalytics:
             if zone and (not old or old[0] != zone):
                 if old and timestamp - old[1] >= self.hysteresis_seconds:
                     self.dwell[old[0]].append(timestamp - old[1])
+                self.visits[zone] += 1
+                if old:
+                    self.flows[old[0]][zone] += 1
                 self.active[t.track_id] = (zone, timestamp)
         for tid in list(self.active):
             if tid not in visible:
@@ -61,8 +71,20 @@ class ZoneAnalytics:
                 duration = timestamp - start
                 if duration >= self.hysteresis_seconds:
                     self.dwell[zone].append(duration)
+        for key in self.dwell:
+            self.dwell[key] = self.dwell[key][-500:]
         return {
             z: {
+                "visits": self.visits[z],
+                "transitions": dict(self.flows[z]),
+                "engaged": sum(
+                    v[0] == z and timestamp - v[1] >= 15 for v in self.active.values()
+                ),
+                "p90_dwell": round(
+                    sorted(self.dwell[z])[int(0.9 * len(self.dwell[z]))], 1
+                )
+                if self.dwell[z]
+                else 0,
                 "occupancy": sum(v[0] == z for v in self.active.values()),
                 "average_dwell_seconds": round(
                     sum(self.dwell[z]) / len(self.dwell[z]), 1

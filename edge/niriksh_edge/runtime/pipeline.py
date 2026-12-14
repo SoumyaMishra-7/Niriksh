@@ -1,4 +1,6 @@
-import logging, time
+import logging
+import time
+
 from niriksh_edge.capture import VideoSource
 from niriksh_edge.config import CameraConfig
 from niriksh_edge.detectors import Detector
@@ -7,7 +9,8 @@ from niriksh_edge.models import ObservationEvent
 from niriksh_edge.privacy import CameraHealth
 from niriksh_edge.queue import QueueAnalyzer
 from niriksh_edge.shelf import GenericShelfOccupancy
-from niriksh_edge.shopper import FootfallCounter, ZoneAnalytics, Heatmap
+from niriksh_edge.shelf.stability import Stability
+from niriksh_edge.shopper import FootfallCounter, Heatmap, ZoneAnalytics
 from niriksh_edge.trackers import ByteTrackAdapter
 
 log = logging.getLogger("niriksh.edge.pipeline")
@@ -56,6 +59,7 @@ class EdgePipeline:
         self.heat = Heatmap()
         self.last_emit = -999
         self.last_health = None
+        self.stability = Stability()
 
     def process(self, frame, timestamp):
         start = time.perf_counter()
@@ -128,8 +132,27 @@ class EdgePipeline:
         # Static shelves are common. Darkness/occlusion must not confirm a refill.
         if health["status"] == "frozen" and self.c.role == "shelf":
             health = self.health.assess(frame, None)
-        if health["status"] != "online" or timestamp - self.last_emit < self.c.raw.get(
-            "emit_seconds", 1
+        if self.c.role == "shelf" and health["status"] == "online":
+            value = events[0].payload
+            status = self.stability.check(
+                frame,
+                value,
+                any(
+                    d.class_name == "person"
+                    and point_in_polygon(d.centroid, self.c.roi)
+                    for d in detections
+                ),
+            )
+            if status == "pending":
+                events = []
+            elif status != "stable":
+                health = {"status": status, "confidence": 0.8}
+        elif self.c.role == "shelf":
+            self.stability.recent.clear()
+        if (
+            not events
+            or health["status"] != "online"
+            or timestamp - self.last_emit < self.c.raw.get("emit_seconds", 1)
         ):
             events = []
         else:
@@ -138,6 +161,14 @@ class EdgePipeline:
             events.append(self._event("camera.health", health))
             self.last_health = health["status"]
         for event in events:
+            if event.event_type == "shelf.observation":
+                count = event.payload["visible_items"]
+                event.payload["movement"] = (
+                    0
+                    if self.stability.previous_count is None
+                    else count - self.stability.previous_count
+                )
+                self.stability.previous_count = count
             self.client.emit_nowait(event)
         self.frames += 1
         log.info(

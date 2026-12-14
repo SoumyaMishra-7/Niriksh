@@ -1,5 +1,9 @@
-import json, sqlite3, threading
+import json
+import sqlite3
+import threading
 from pathlib import Path
+
+from niriksh_edge.events.metadata import sanitize
 from niriksh_edge.models import ObservationEvent
 
 
@@ -21,7 +25,7 @@ class EventBuffer:
         with self.lock, self._db() as db:
             db.execute(
                 "INSERT OR IGNORE INTO events(event_id,body) VALUES (?,?)",
-                (event.event_id, json.dumps(event.as_dict())),
+                (event.event_id, json.dumps(sanitize(event), allow_nan=False)),
             )
 
     def pending(self, limit=100):

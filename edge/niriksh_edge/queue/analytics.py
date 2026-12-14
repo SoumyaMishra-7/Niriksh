@@ -1,6 +1,7 @@
 from collections import deque
 from dataclasses import dataclass, field
-from niriksh_edge.spatial.geometry import point_in_polygon, crossed_line
+
+from niriksh_edge.spatial.geometry import crossed_line, point_in_polygon
 
 
 @dataclass
@@ -13,6 +14,7 @@ class QueueAnalyzer:
     waits: deque = field(default_factory=lambda: deque(maxlen=200))
     arrivals: deque = field(default_factory=deque)
     departures: deque = field(default_factory=deque)
+    lost: int = 0
     started_at: float | None = None
 
     def update(self, tracks, timestamp):
@@ -39,6 +41,8 @@ class QueueAnalyzer:
                         self.arrivals.append(timestamp)
         for tid in self.entered.keys() - current.keys():
             duration = timestamp - self.entered.pop(tid)
+            if self.service_line:
+                self.lost += 1
             if not self.service_line:
                 self.waits.append(duration)
         self.previous = current
@@ -48,6 +52,11 @@ class QueueAnalyzer:
         waits = sorted(self.waits)
         return dict(
             current_length=len(current),
+            longest_wait_seconds=round(
+                max([timestamp - v for v in self.entered.values()], default=0), 1
+            ),
+            unconfirmed_exits=self.lost,
+            window_seconds=min(60, max(0, timestamp - self.started_at)),
             arrival_rate=len(self.arrivals),
             service_rate=len(self.departures),
             average_wait_seconds=round(sum(waits) / max(1, len(waits)), 1),
