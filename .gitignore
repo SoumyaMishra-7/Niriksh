@@ -10,3 +10,9 @@ __pycache__/
 edge/samples/**/*.mp4
 edge/*.db
 backend/*.db
+edge/sample.avi
+
+.store-env/
+.env
+edge/models/*.pt
+edge/runs/

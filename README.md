@@ -1,3 +1,5 @@
+**Start here for working store operations** · [Offline setup, sample video and mobile workflow](STORE.md). The original dashboard below uses illustrative data.
+
 # Niriksh
 
 Niriksh is a privacy-first, edge-AI retail intelligence platform. It turns existing CCTV and IP camera feeds into shelf, shopper, and queue intelligence while keeping raw-video processing on-site. The product experience follows a simple operating loop: **See → Understand → Predict → Act**.
