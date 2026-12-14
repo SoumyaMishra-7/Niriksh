@@ -1,6 +1,6 @@
 # Qualcomm deployment pathway
 
-Target architecture: Qualcomm Dragonwing/QCS6490 through QAIRT/QNN. This repository does not claim or emulate QNN execution.
+Target architecture: Qualcomm Dragonwing/QCS8550 through QAIRT/QNN. This repository does not claim or emulate QNN execution.
 
 ```text
 Validated PyTorch model → ONNX export → numerical comparison → representative calibration

@@ -1,0 +1,120 @@
+.ops {
+  background: #f4f6ef;
+  min-height: 100vh;
+  color: #183d35;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+.ops main {
+  margin: auto;
+  width: min(1120px, 93%);
+  padding: 20px 0 80px;
+}
+.ops :is(header, nav, form, section, .task) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.ops header,
+.ops .task {
+  justify-content: space-between;
+}
+.ops header {
+  border-bottom: 1px solid #cedad2;
+  padding-bottom: 20px;
+  font-size: 21px;
+}
+.ops header span,
+.ops footer,
+.ops p {
+  color: #51685f;
+}
+.ops h1 {
+  font-size: clamp(30px, 5vw, 48px);
+  letter-spacing: -0.045em;
+  margin: 18px 0 0;
+}
+.ops h2,
+.ops nav,
+.ops details {
+  margin: 28px 0 12px;
+}
+.ops h3,
+.ops p {
+  margin: 5px 0 10px;
+}
+.ops button,
+.ops input {
+  padding: 11px 15px;
+  border: 1px solid #b8cdc0;
+  background: white;
+  border-radius: 10px;
+  font: 600 14px system-ui;
+  color: inherit;
+  max-width: 100%;
+}
+.ops button {
+  cursor: pointer;
+}
+.ops :is(button:hover, button[aria-pressed="true"], .task button) {
+  background: #124e41;
+  color: white;
+}
+.ops button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ops .metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.ops article {
+  background: white;
+  border: 1px solid #dde6dc;
+  border-radius: 16px;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.ops :is(.task, section + article) {
+  margin-top: 12px;
+}
+.ops .task {
+  border-left: 5px solid #e4a13f;
+}
+.ops small {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #416258;
+}
+.ops strong {
+  display: block;
+  font-size: 28px;
+  margin: 12px 0;
+}
+.ops footer {
+  font-size: 12px;
+  margin-top: 15px;
+}
+.ops .heat {
+  display: flex;
+  gap: 3px;
+  margin: 3px 0;
+}
+.ops .heat i {
+  flex: 1;
+  height: 12px;
+  background: #037e60;
+  border-radius: 2px;
+}
+.ops progress {
+  accent-color: #138560;
+  width: 100%;
+}
+.ops [role="alert"] {
+  color: #a92914;
+}

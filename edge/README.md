@@ -21,7 +21,7 @@ python -m pip install -r requirements.txt
 python -m niriksh_edge.main --config configs/shelf_demo.yaml --model models/yolo11n.pt
 ```
 
-Without `--model`, the null detector exercises capture, health, event transport, and privacy behavior. No weights are downloaded automatically. Review [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before enabling Ultralytics.
+Without `--model`, shelves use contour detection. Shopper and checkout roles require local weights. No weights are downloaded automatically. Review [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before enabling Ultralytics.
 
 Input modes:
 
