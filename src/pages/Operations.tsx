@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "./operations.css";
+import Decisions from "./Decisions";
 type Reading = {
   source: string;
   kind: string;
@@ -21,8 +22,12 @@ type Reading = {
   average_dwell_seconds: number;
   status: string;
   uncertain?: boolean;
+  reliability?: number;
 };
 type Job = {
+  priority: string;
+  impact: number;
+  reason: string;
   id: string;
   title: string;
   source: string;
@@ -62,6 +67,7 @@ function Metric({ r }: { r: Reading }) {
           {r.average_wait_seconds}s mean wait
         </>
       )}
+      {r.reliability != null && <p>Signal quality {r.reliability}/100</p>}
       {r.kind === "footfall" && (
         <>
           <strong>{r.entries} entries</strong>
@@ -235,6 +241,9 @@ export default function Operations() {
                 <Metric key={r.source} r={r} />
               ))}
             </div>
+            {manager && (
+              <Decisions key={mode + ":" + key} mode={mode} token={key} />
+            )}
             <h2 aria-live="polite">Tasks · {open.length} active</h2>
             {manager && (
               <input
@@ -252,7 +261,13 @@ export default function Operations() {
                   <small>
                     {j.source} · {j.status}
                   </small>
-                  <h3>{j.title}</h3>
+                  <h3>
+                    {j.title} · {j.priority}
+                  </h3>
+                  <p>
+                    {j.reason}{" "}
+                    {j.impact > 0 && " · ₹" + j.impact + " estimated exposure"}
+                  </p>
                   {j.owner || "Unassigned"}
                   {j.status === "checking" &&
                     " · Waiting for a fresh observation"}

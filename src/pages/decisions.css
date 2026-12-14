@@ -1,0 +1,77 @@
+.ops .decisions {
+  padding: 18px 0;
+  margin-top: 22px;
+  border-top: 1px solid #cbdad3;
+  border-bottom: 1px solid #cbdad3;
+}
+.ops .decisions h2 {
+  margin: 0;
+}
+.ops .decisions section {
+  margin: 10px 0;
+}
+.ops .decisions summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.ops .decisions textarea {
+  display: block;
+  width: 100%;
+  height: 280px;
+  padding: 12px;
+  background: #152f28;
+  color: #def7df;
+  font: 14px/1.5 monospace;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.ops .bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  align-items: end;
+  gap: 4px;
+  max-width: 720px;
+  margin: 25px auto 12px;
+  text-align: center;
+  font-size: clamp(10px, 2vw, 14px);
+}
+.ops .bars i {
+  display: block;
+  background: #158363;
+  border-radius: 5px 5px 0 0;
+  margin: 5px auto;
+  max-width: 56px;
+}
+.ops .bars i.festival {
+  background: #d7971f;
+}
+.ops .bars span {
+  display: block;
+  color: #53716b;
+  font-size: 90%;
+}
+.ops .forecast {
+  padding: 16px 12px;
+}
+.ops .daily {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+}
+.ops .daily fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  gap: 10px;
+  border: 1px solid #cedad2;
+  padding: 14px;
+  border-radius: 12px;
+  min-width: 0;
+}
+.ops .daily legend {
+  font-weight: 700;
+}
+.ops .daily input {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}

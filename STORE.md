@@ -46,6 +46,42 @@ Disconnect the API while capturing, restart it and inspect outbox-CAMERA.db in e
 
 ## Interpreting results
 
-Shelf ETA uses a short trend with at least 30 seconds of history, not a trained demand model. Checkout forecasts project the previous minute of arrivals minus service crossings five minutes forward. Allow a minute to warm up. Line placement, occlusion and temporary IoU track loss can affect counts. Footfall resets with its worker. Heatmaps cover the camera frame. Compare against manual counts before operational use. A successful task check confirms a measured condition, not who caused it.
+Shelf ETA uses a short trend with at least 10 seconds of history, not a trained demand model. Checkout forecasts project the previous minute of arrivals minus service crossings five minutes forward. Allow a minute to warm up. Line placement, occlusion and temporary IoU track loss can affect counts. Footfall resets with its worker. Heatmaps cover the camera frame. Compare against manual counts before operational use. A successful task check confirms a measured condition, not who caused it.
 
 Run `python -m pytest -q` separately inside backend/ and edge/ and `npm run build` at the root. Qualcomm QCS8550 is a future target. The default pipeline runs locally on CPU. QAIRT/QNN execution and any sensor driver remain unvalidated.
+
+## Prediction and decision engine
+
+Open **Practice → Demand & staffing → Train on 540 simulated days**. Select a SKU to see its seven-day forecast, festival effect, confidence, exposure and replenishment recommendation. Start a scenario to rank open tasks. Select **Simulate next close & retrain**, then **Forecast errors & training history** to compare the first issued predictions with simulated outcomes. Practice history persists independently of the camera scenario reset.
+
+### Connect a store
+
+Use **Video & cameras → Import sales, edit festivals & staff**. Supply a JSON file for the initial load. A manager can then use **Close sales day** to submit daily counts and closing inventory. For automatic POS ingestion send the same JSON to POST /ops/live/plan with the manager bearer key. GET /ops/live/plan returns the latest result and revision. The shape below illustrates one row. Provide at least 28 consecutive completed IST dates for initial training.
+
+```json
+{
+  "settings": {
+    "products": [
+      {"sku":"Tea","shelf":"shelf-a3","on_hand":22,"inbound":0,"margin":18,"lead_days":2,"capacity":180,"pack":6,"service_level":0.9}
+    ],
+    "workers": [
+      {"name":"Asha","shifts":["Morning","Afternoon"],"unavailable":["2026-12-19"],"max_days":5}
+    ],
+    "festivals":{"2026-12-25":"Christmas","2025-12-25":"Christmas"},
+    "customers_per_worker":30,
+    "basket_margin":50
+  },
+  "days":[{"day":"2026-12-01","sales":{"Tea":20},"traffic":[21,34,46]}]
+}
+```
+
+Each SKU maps to one shelf ID without the shelf/ prefix. Use sales units and rupee contribution margins. Traffic contains morning, afternoon and evening shopper counts in that order. Include zero-sales dates. Subsequent requests may omit settings to retain them, but provide updated inventory for accurate ordering. Include the last revision to reject stale edits. Closed sales are immutable. SKU membership is fixed per workspace. Model retraining runs on a changed batch or settings update in the same transaction. Repeating identical data leaves the version unchanged. No vendor POS credentials or remote training service are bundled.
+
+### How to interpret the screen
+
+- Each sales and traffic series uses up to 1,095 days. Ridge regression learns trend, weekday, annual sine and cosine, pooled festival and festival-eve effects. The last quarter, capped at 28 days, selects between ridge and a repeating seven-day baseline by mean absolute error (MAE). The model refits on all available days. Baseline selection means no added event adjustment for that series. Enter past and future festival dates. Annual effects need at least a seasonal cycle to interpret. Recorded sales can understate demand on stock-out days.
+- The 0–100 reliability index discounts short histories, high relative MAE and sparse festival examples. It is not a probability. The short-term camera signal score measures observation coverage and shelf detector confidence separately.
+- Orders use a one-day review period plus supplier lead time. Rolling residuals yield demand scenarios. The order minimizes asymmetric excess and shortage loss over available pack quantities within capacity, using the chosen service level as the shortage weight. The empty date assumes no new order, with inbound arriving after lead time. Review any shortage before delivery. No orders are placed automatically.
+- The seven-day roster assigns at most one shift per day. Daily matching prioritizes high traffic, honors days off and weekly limits, and excludes an evening-to-morning turnaround within the forecast. Red gaps need coverage. These are suggestions, not published shifts.
+- Task ranking uses an exposure estimate. Shelf exposure multiplies expected units by margin and the missing shelf fraction, using full exposure for a placement issue or imminent depletion. Queue exposure uses people over the four-person target times basket margin. These are prioritization estimates, not measured lost revenue.
+- Out-of-sample scores freeze the first forecast per future date and compare it with a later close. MAE is in units or people, WAPE divides total absolute error by total actuals and stays blank for a zero denominator. Messages with no previous prediction do not create accuracy claims. The rolling camera monitor compares a five-minute queue or shelf-level forecast to the next reading within 30 seconds of its due time. Interventions can change measured outcomes.

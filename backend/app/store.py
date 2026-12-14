@@ -3,7 +3,7 @@
 import os
 import secrets
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
@@ -12,17 +12,18 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import Column, Float, JSON, String, select, delete
-
-from app.db.session import SessionLocal, engine
+from sqlalchemy import JSON, Column, Float, String, delete, select
 from sqlalchemy.orm import DeclarativeBase
+
+from app import planning
+from app.db.session import SessionLocal, engine
+from app.decision import Batch, example
+from app.schemas.domain import EdgeEvent, QueueObservation, ShelfObservation
 
 
 class Base(DeclarativeBase):
     pass
 
-
-from app.schemas.domain import EdgeEvent, ShelfObservation, QueueObservation
 
 app = FastAPI(title="Niriksh local store")
 lock = Lock()
@@ -155,7 +156,7 @@ def add(db, mode, event):
             old = prev.data["availability_percent"]
             if old + 3 < level or at - prev.at > 1800:
                 break
-            if at - prev.at >= 30:
+            if at - prev.at >= 10:
                 rates.append((old - level) * 60 / (at - prev.at))
         rate = max(0, rates[-1]) if rates else 0
         eta = round(level / rate, 1) if rate else None
@@ -181,6 +182,12 @@ def add(db, mode, event):
         clear = value.status == "online"
         if not clear:
             issue = "Check camera"
+    if kind in ("queue", "shelf"):
+        coverage = min(1, len(history) / 15)
+        if kind == "shelf":
+            coverage *= value.confidence if rates else 0
+        data["reliability"] = round(100 * coverage)
+    planning.measure(db, mode, source, at, data)
     db.add(Reading(id=event.event_id, mode=mode, source=source, at=at, data=data))
     now = time.time()
     job = db.scalar(
@@ -247,22 +254,22 @@ def snapshot(mode: str, authorization: str | None = Header(None)):
         jobs = db.scalars(
             select(Job).where(Job.mode == mode).order_by(Job.created.desc())
         ).all()
-        return dict(
-            role=user,
-            readings=[dict(source=r.source, at=r.at, **r.data) for r in rows],
-            jobs=jobs,
-            reports=[
-                dict(
-                    days=n,
-                    raised=sum(j.created >= time.time() - 86400 * n for j in jobs),
-                    verified=sum(
+        return {
+            "role": user,
+            "readings": [dict(source=r.source, at=r.at, **r.data) for r in rows],
+            "jobs": planning.prioritize(db, mode, jobs, rows),
+            "reports": [
+                {
+                    "days": n,
+                    "raised": sum(j.created >= time.time() - 86400 * n for j in jobs),
+                    "verified": sum(
                         j.status == "verified" and j.changed >= time.time() - 86400 * n
                         for j in jobs
                     ),
-                )
+                }
                 for n in (1, 7)
             ],
-        )
+        }
 
 
 class Change(BaseModel):
@@ -313,58 +320,84 @@ def scenario(step: str, authorization: str | None = Header(None)):
                     event_id=uuid4().hex,
                     event_type=kind,
                     camera_id="Practice",
-                    timestamp=datetime.fromtimestamp(now - age, timezone.utc),
+                    timestamp=datetime.fromtimestamp(now - age, UTC),
                     payload=payload,
                 ),
             )
 
         if step == "start":
-            for table in (Job, Reading):
+            for table in (Job, Reading, planning.Monitor):
                 db.execute(delete(table).where(table.mode == "practice"))
             emit(
                 "shelf.observation",
-                dict(shelf_id="A3", availability_percent=80, confidence=0.92),
+                {"shelf_id": "A3", "availability_percent": 80, "confidence": 0.92},
                 300,
             )
-            emit("footfall.observation", dict(entries=23, exits=17))
+            emit("footfall.observation", {"entries": 23, "exits": 17})
             emit(
                 "zone.occupancy",
-                dict(
-                    zone_id="Grocery",
-                    occupancy=6,
-                    average_dwell_seconds=43,
-                    grid=[
+                {
+                    "zone_id": "Grocery",
+                    "occupancy": 6,
+                    "average_dwell_seconds": 43,
+                    "grid": [
                         [0, 1, 2, 3, 0, 0, 0, 0],
                         [0, 3, 8, 9, 4, 0, 0, 0],
                         [0, 2, 5, 8, 7, 4, 0, 0],
                         [0, 0, 1, 4, 6, 2, 0, 0],
                     ],
-                ),
+                },
             )
         elif step not in ("low", "restore", "misplace"):
             raise HTTPException(404)
         ok = step == "restore"
         emit(
             "shelf.observation",
-            dict(
-                shelf_id="A3",
-                availability_percent=90 if ok else 20,
-                misplaced=int(step == "misplace"),
-                confidence=0.95,
-                visible_items=9 if ok else 2,
-            ),
+            {
+                "shelf_id": "A3",
+                "availability_percent": 90 if ok else 20,
+                "misplaced": int(step == "misplace"),
+                "confidence": 0.95,
+                "visible_items": 9 if ok else 2,
+            },
         )
         emit(
             "queue.observation",
-            dict(
-                queue_id="Counter 2",
-                current_length=2 if ok else 5,
-                arrival_rate=1 if ok else 3,
-                service_rate=2,
-                average_wait_seconds=35 if ok else 112,
-            ),
+            {
+                "queue_id": "Counter 2",
+                "current_length": 2 if ok else 5,
+                "arrival_rate": 1 if ok else 3,
+                "service_rate": 2,
+                "average_wait_seconds": 35 if ok else 112,
+            },
         )
     return {"ok": True}
+
+
+@app.get("/ops/{mode}/plan")
+def read_plan(mode: str, authorization: str | None = Header(None)):
+    require(authorization, "manager")
+    check_mode(mode)
+    with SessionLocal() as db:
+        return planning.report(db, mode)
+
+
+@app.post("/ops/{mode}/plan")
+def learn(mode: str, batch: Batch, authorization: str | None = Header(None)):
+    require(authorization, "manager")
+    check_mode(mode)
+    with lock, SessionLocal.begin() as db:
+        planning.import_batch(db, mode, batch)
+        return planning.report(db, mode)
+
+
+@app.post("/ops/practice/sample")
+def train_sample(authorization: str | None = Header(None)):
+    require(authorization, "manager")
+    with lock, SessionLocal.begin() as db:
+        if not db.get(planning.Portfolio, "practice"):
+            planning.import_batch(db, "practice", example(planning.store_today()))
+        return planning.report(db, "practice")
 
 
 if dist.is_dir():
